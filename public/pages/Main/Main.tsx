@@ -40,6 +40,7 @@ import {
   KVDBS_NAV_ID,
   INTEGRATIONS_NAV_ID,
   LOG_TEST_NAV_ID,
+  PLUGIN_NAME,
 } from '../../utils/constants';
 import { CoreServicesConsumer } from '../../components/core_services';
 import Findings from '../Findings';
@@ -193,6 +194,15 @@ const navItemIdByRoute: { [route: string]: Navigation } = {
 
 // Wazuh
 const generateAppPath = (path: string) => `#${path}`;
+
+const canShowApiMenusForUser = (core: CoreStart): boolean => {
+  try {
+    const capabilities = (core.application as any)?.capabilities ?? {};
+    return Boolean(capabilities?.[PLUGIN_NAME]?.showApiMenus);
+  } catch (_e) {
+    return false;
+  }
+};
 
 export default class Main extends Component<MainProps, MainState> {
   constructor(props: MainProps) {
@@ -612,13 +622,7 @@ export default class Main extends Component<MainProps, MainState> {
     } = this.state;
     const sideNav: EuiSideNavItemType<{ style: any }>[] = this.getSideNavItems();
     const isDecodersRoute = !!pathname.match(new RegExp(`^${ROUTES.DECODERS}`));
-    const showDataSourceMenu = multiDataSourceEnabled && !isDecodersRoute;
-    const shouldBlockForDataSource = dataSourceLoading && !isDecodersRoute;
-    const dataSourceContextValue: DataSourceContextType = {
-      dataSource: selectedDataSource,
-      setDataSource: this.onDataSourceSelected,
-      setDataSourceMenuReadOnly: this.setDataSourceMenuReadOnly,
-    };
+    const shouldMountDataSourceMenu = multiDataSourceEnabled && !isDecodersRoute;
 
     return (
       <CoreServicesConsumer>
@@ -628,18 +632,32 @@ export default class Main extends Component<MainProps, MainState> {
               {(saContext: SecurityAnalyticsContextType | null) => {
                 const services = saContext?.services;
                 const metrics = saContext?.metrics!;
+                const shouldMountDataSourceMenuForUser =
+                  shouldMountDataSourceMenu && canShowApiMenusForUser(core);
+                const effectiveSelectedDataSource = shouldMountDataSourceMenuForUser
+                  ? selectedDataSource
+                  : dataSourceInfo.activeDataSource;
+                const effectiveDataSourceLoading = shouldMountDataSourceMenuForUser
+                  ? dataSourceLoading
+                  : false;
+                const shouldBlockForDataSource = effectiveDataSourceLoading && !isDecodersRoute;
+                const dataSourceContextValue: DataSourceContextType = {
+                  dataSource: effectiveSelectedDataSource,
+                  setDataSource: this.onDataSourceSelected,
+                  setDataSourceMenuReadOnly: this.setDataSourceMenuReadOnly,
+                };
                 return (
                   <DataSourceContext.Provider value={dataSourceContextValue}>
                     <DataSourceContextConsumer>
                       {(_dataSource: DataSourceContextType | null) =>
                         _dataSource && (
                           <>
-                            {showDataSourceMenu && (
+                            {shouldMountDataSourceMenuForUser && (
                               <DataSourceMenuWrapper
                                 {...this.props}
                                 dataSourceManagement={dataSourceManagement}
                                 core={core}
-                                dataSourceLoading={this.state.dataSourceLoading}
+                                dataSourceLoading={effectiveDataSourceLoading}
                                 dataSourceMenuReadOnly={dataSourceMenuReadOnly}
                                 setHeaderActionMenu={setActionMenu}
                                 dataSourceFilterFn={dataSourceFilterFn}
@@ -674,7 +692,7 @@ export default class Main extends Component<MainProps, MainState> {
                                           detectorService={services.detectorsService}
                                           indexPatternsService={services.indexPatternsService}
                                           notifications={core?.notifications}
-                                          dataSource={selectedDataSource}
+                                          dataSource={effectiveSelectedDataSource}
                                         />
                                       )}
                                     />
@@ -685,7 +703,7 @@ export default class Main extends Component<MainProps, MainState> {
                                           {...props}
                                           detectorService={services.detectorsService}
                                           notifications={core?.notifications}
-                                          dataSource={selectedDataSource}
+                                          dataSource={effectiveSelectedDataSource}
                                         />
                                       )}
                                     />
@@ -699,7 +717,7 @@ export default class Main extends Component<MainProps, MainState> {
                                           metrics={metrics}
                                           history={props.history}
                                           notifications={core?.notifications}
-                                          dataSource={selectedDataSource}
+                                          dataSource={effectiveSelectedDataSource}
                                           setDataSource={this.onDataSourceSelected}
                                           setDataSourceMenuReadOnly={this.setDataSourceMenuReadOnly}
                                         />
@@ -711,7 +729,7 @@ export default class Main extends Component<MainProps, MainState> {
                                         <Rules
                                           {...props}
                                           notifications={core?.notifications}
-                                          dataSource={selectedDataSource}
+                                          dataSource={effectiveSelectedDataSource}
                                         />
                                       )}
                                     />
@@ -734,7 +752,7 @@ export default class Main extends Component<MainProps, MainState> {
                                             <Rules
                                               {...props}
                                               notifications={core?.notifications}
-                                              dataSource={selectedDataSource}
+                                              dataSource={effectiveSelectedDataSource}
                                             />
                                           );
                                         }
@@ -757,7 +775,7 @@ export default class Main extends Component<MainProps, MainState> {
                                             <Rules
                                               {...props}
                                               notifications={core?.notifications}
-                                              dataSource={selectedDataSource}
+                                              dataSource={effectiveSelectedDataSource}
                                             />
                                           );
                                         }
@@ -793,7 +811,7 @@ export default class Main extends Component<MainProps, MainState> {
                                           }
                                           onGetStartedDismissed={this.setGetStartedDismissedOnce}
                                           notifications={core?.notifications}
-                                          dataSource={selectedDataSource}
+                                          dataSource={effectiveSelectedDataSource}
                                         />
                                       )}
                                     />
@@ -837,7 +855,7 @@ export default class Main extends Component<MainProps, MainState> {
                                           correlationService={
                                             services.correlationsService
                                           }
-                                          dataSource={selectedDataSource}
+                                          dataSource={effectiveSelectedDataSource}
                                         />
                                       )}
                                     /> */}
@@ -919,7 +937,7 @@ export default class Main extends Component<MainProps, MainState> {
                                       ) => (
                                         <CorrelationRules
                                           {...props}
-                                          dataSource={selectedDataSource}
+                                          dataSource={effectiveSelectedDataSource}
                                         />
                                       )}
                                     />
@@ -939,7 +957,7 @@ export default class Main extends Component<MainProps, MainState> {
                                             services.fieldMappingService
                                           }
                                           notifications={core?.notifications}
-                                          dataSource={selectedDataSource}
+                                          dataSource={effectiveSelectedDataSource}
                                           notificationsService={
                                             services?.notificationsService
                                           }
@@ -965,7 +983,7 @@ export default class Main extends Component<MainProps, MainState> {
                                             services.fieldMappingService
                                           }
                                           notifications={core?.notifications}
-                                          dataSource={selectedDataSource}
+                                          dataSource={effectiveSelectedDataSource}
                                           notificationsService={
                                             services?.notificationsService
                                           }
@@ -1000,7 +1018,7 @@ export default class Main extends Component<MainProps, MainState> {
                                             setDateTimeFilter={
                                               this.setDateTimeFilter
                                             }
-                                            dataSource={selectedDataSource}
+                                            dataSource={effectiveSelectedDataSource}
                                             notifications={core?.notifications}
                                           />
                                         );
@@ -1036,7 +1054,7 @@ export default class Main extends Component<MainProps, MainState> {
                                           <LogTypes
                                             notifications={core?.notifications}
                                             {...props}
-                                            dataSource={selectedDataSource}
+                                            dataSource={effectiveSelectedDataSource}
                                           />
                                         );
                                       }}
@@ -1074,7 +1092,7 @@ export default class Main extends Component<MainProps, MainState> {
                                           <Integrations
                                             notifications={core?.notifications}
                                             {...props}
-                                            dataSource={selectedDataSource}
+                                            dataSource={effectiveSelectedDataSource}
                                           />
                                         );
                                       }}
@@ -1191,7 +1209,7 @@ export default class Main extends Component<MainProps, MainState> {
                                               <ThreatIntelOverview
                                                 {...props}
                                                 threatIntelService={services.threatIntelService}
-                                                dataSource={selectedDataSource}
+                                                dataSource={effectiveSelectedDataSource}
                                               />
                                             );
                                           }}

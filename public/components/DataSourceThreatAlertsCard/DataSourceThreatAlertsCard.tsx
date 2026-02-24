@@ -36,6 +36,16 @@ import { DataStore } from '../../store/DataStore';
 import { DetectorsService } from '../../services';
 import { OverviewAlertItem } from '../../../types';
 import { Time } from '@opensearch-project/opensearch/api/types';
+import { PLUGIN_NAME } from '../../utils/constants';
+
+const canShowApiMenusForUser = (): boolean => {
+  try {
+    const capabilities = (getApplication() as any)?.capabilities ?? {};
+    return Boolean(capabilities?.[PLUGIN_NAME]?.showApiMenus);
+  } catch (_e) {
+    return false;
+  }
+};
 
 export interface DataSourceAlertsCardProps {
   getDataSourceMenu?: DataSourceManagementPluginSetup['ui']['getDataSourceMenu'];
@@ -53,6 +63,7 @@ export const DataSourceThreatAlertsCard: React.FC<DataSourceAlertsCardProps> = (
 
     return null;
   }, [getDataSourceMenu]);
+  const showApiMenus = useMemo(() => canShowApiMenusForUser(), []);
   const notifications = getNotifications();
   const [loading, setLoading] = useState(false);
   const [dataSource, setDataSource] = useState<DataSourceOption>();
@@ -159,7 +170,7 @@ export const DataSourceThreatAlertsCard: React.FC<DataSourceAlertsCardProps> = (
                     <h3>Recent threat alerts</h3>
                   </EuiTitle>
                 </EuiFlexItem>
-                {DataSourceSelector && (
+                {DataSourceSelector && showApiMenus && (
                   <EuiFlexItem grow={false}>
                     <DataSourceSelector
                       componentType={'DataSourceSelectable'}

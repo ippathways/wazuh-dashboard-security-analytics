@@ -66,6 +66,35 @@ export class SecurityAnalyticsPlugin
   ) {}
 
   public async setup(core: CoreSetup, { dataSource }: SecurityAnalyticsPluginDependencies) {
+    // Gate UI affordances (API menus) via a single plugin-owned capability flag.
+    // This keeps UI code stable even if upstream capability paths change.
+    (core as any).capabilities?.registerProvider?.((_request: any, capabilities: any) => {
+      const showApiMenus = Boolean(
+        capabilities?.management?.dataSourceManagement ||
+          capabilities?.management?.opensearchDashboards?.dataSourceManagement
+      );
+
+      // Never "grant" access to Server APIs: only further restrict users who already have it.
+      const canShowServerApis =
+        showApiMenus && Boolean(capabilities?.navLinks?.['server-apis']);
+
+      return {
+        ...capabilities,
+        navLinks: {
+          ...(capabilities?.navLinks ?? {}),
+          'server-apis': canShowServerApis,
+        },
+        catalogue: {
+          ...(capabilities?.catalogue ?? {}),
+          'server-apis': canShowServerApis && Boolean(capabilities?.catalogue?.['server-apis']),
+        },
+        opensearch_security_analytics_dashboards: {
+          ...(capabilities?.opensearch_security_analytics_dashboards ?? {}),
+          showApiMenus,
+        },
+      };
+    });
+
     // Create OpenSearch client that aware of SA API endpoints
     const securityAnalyticsClient: ILegacyCustomClusterClient = createSecurityAnalyticsCluster(
       core
